@@ -172,7 +172,12 @@
       brands: take((i) => i.tab === "brands" && i.guid, 4),
       social: take((i) => i.tab === "social" && i.vertical && i.guid, 8),
     };
-    document.querySelectorAll("[data-work-panel]").forEach((p) => renderGrid(p, sets[p.dataset.workPanel] || []));
+    document.querySelectorAll("[data-work-panel]").forEach((p) => {
+      const list = sets[p.dataset.workPanel] || [];
+      if (list.length) return renderGrid(p, list);
+      p.remove();                                          // categoria sem videos: some com a aba e o painel
+      workTabs.querySelector(`[data-work="${p.dataset.workPanel}"]`)?.remove();
+    });
     const btns = [...workTabs.querySelectorAll(".tab")];
     const show = (key) => {
       btns.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.work === key)));
@@ -232,6 +237,7 @@
   if (tabsEl) {
     const panel = document.querySelector("[data-panel]");
     const countOf = (t) => { const { v, h } = split(data.items.filter((i) => i.tab === t && i.poster)); return v.length + h.length; };
+    data.tabs = data.tabs.filter((t) => countOf(t.id) > 0);   // aba sem videos nao aparece
     const initial = (location.hash || "").slice(1);
     let current = data.tabs.some((t) => t.id === initial) ? initial : data.tabs[0]?.id;
     tabsEl.innerHTML = data.tabs.map((t) =>
