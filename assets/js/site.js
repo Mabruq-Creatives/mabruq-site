@@ -116,7 +116,7 @@
     box.classList.toggle("v", !!item.vertical);
     const frame = modal.querySelector(".modal-frame");
     frame.innerHTML = item.guid
-      ? `<iframe src="https://iframe.mediadelivery.net/embed/${data.library}/${item.guid}?autoplay=true&preload=true&responsive=true"
+      ? `<iframe src="https://iframe.mediadelivery.net/embed/${data.library}/${item.guid}?autoplay=true&muted=true&preload=true&responsive=true"
            allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
            title="Video"></iframe>`
       : `<div class="modal-empty"><p class="title">This video is still processing</p>
