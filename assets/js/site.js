@@ -109,8 +109,18 @@
     modal.querySelector(".modal-close").addEventListener("click", closeModal);
     addEventListener("keydown", (e) => { if (e.key === "Escape" && modal.classList.contains("is-open")) closeModal(); });
   }
+  /* ---- Umami: eventos (o script so entra na versao publicada, via deploy.py) ---- */
+  function track(name, data) { try { if (window.umami) window.umami.track(name, data); } catch (_) {} }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[href]");
+    if (!a) return;
+    const href = a.getAttribute("href");
+    if (href.includes("#book") || href.includes("calendly.com")) track("book-call-click", { page: location.pathname });
+    else if (href.includes("wa.link") || href.includes("wa.me")) track("whatsapp-click", { page: location.pathname });
+  });
   function openModal(item, from) {
     if (!modal) buildModal();
+    track("video-open", { video: item.id, tab: item.tab });
     lastFocus = from;
     const box = modal.querySelector(".modal-box");
     box.classList.toggle("v", !!item.vertical);
@@ -294,7 +304,10 @@
     const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { mount(); near.disconnect(); } }, { rootMargin: "1200px 0px" });
     near.observe(slot);
     addEventListener("message", (e) => {
-      if (e.origin === "https://calendly.com" && e.data && e.data.event === "calendly.event_scheduled") location.href = slot.dataset.booked || "booked";
+      if (e.origin === "https://calendly.com" && e.data && e.data.event === "calendly.event_scheduled") {
+        track("call-booked");
+        setTimeout(() => { location.href = slot.dataset.booked || "booked"; }, 400);   // da tempo do evento sair
+      }
     });
   }
 
