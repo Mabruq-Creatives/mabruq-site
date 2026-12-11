@@ -13,7 +13,10 @@
   <link rel="stylesheet" href="assets/css/site.css">
   <style>
     .booked { min-height: 100vh; display: grid; align-content: start; justify-items: center; gap: 16px; padding: 96px var(--pad) 64px; text-align: center; }
-    .booked video { width: min(100%, 880px); border-radius: var(--r-lg); border: 1px solid rgba(217, 164, 65, .35); background: #000; margin-top: 24px; box-shadow: 0 24px 64px rgba(217, 164, 65, .12); }
+    .booked video { width: min(100%, 880px); border-radius: var(--r-lg); border: 1px solid rgba(217, 164, 65, .35); background: #000; margin-top: 8px; margin-bottom: 16px; box-shadow: 0 24px 64px rgba(217, 164, 65, .12); }
+    .booked-steps { text-align: left; max-width: 480px; margin: 16px auto; padding-left: 24px; display: grid; gap: 12px; font-size: 18px; line-height: 28px; color: var(--text); }
+    .booked-steps li::marker { color: var(--gold); font-weight: 600; }
+    .booked-steps strong { color: var(--gold); font-weight: 600; }
   </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="e41e5a84-1ffb-4cd2-8037-fbae146986a1" data-domains="www.mabruqcreatives.com,mabruqcreatives.com"></script>
   <!-- Meta Pixel Code -->
@@ -36,9 +39,16 @@ src="https://www.facebook.com/tr?id=663055256074630&ev=PageView&noscript=1"
 </head>
 <body>
 <main class="booked">
-  <h1 class="display">Your call has been scheduled,<br><span class="gold">but one last thing.</span></h1>
-  <p class="lead">Please watch the 32 second video below.</p>
-  <video src="assets/video/booked.mp4" controls autoplay playsinline></video>
+  <p class="label">Call booked</p>
+  <h1 class="display">You're booked.<br><span class="gold">Three quick steps.</span></h1>
+  <ol class="booked-steps">
+    <li>Reply <strong>"Let's talk"</strong> to the email you just received.</li>
+    <li>Click <strong>Yes</strong> on the calendar invitation you just received.</li>
+    <li>Join the call from a quiet place, on your computer and not on a phone.</li>
+  </ol>
+  <p class="lead">Prefer to watch? It takes 30 seconds.</p>
+  <video src="assets/video/booked.mp4" controls playsinline preload="metadata"></video>
+  <a class="btn btn-ghost" href="portfolio">See more of our work</a>
 </main>
 </body>
 </html>

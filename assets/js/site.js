@@ -4,7 +4,29 @@
   if (REVIEW || /[?&]review/.test(location.search)) document.documentElement.classList.add("review");
 
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const data = window.PORTFOLIO || { library: "", tabs: [], items: [] };
+
+  /* ---- Contexto de medicao: UTM de primeiro toque e variante de teste ---- */
+  const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
+  const utm = (() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("mq_utm") || "null");
+      if (saved) return saved;
+      const p = new URLSearchParams(location.search), u = {};
+      UTM_KEYS.forEach((k) => { if (p.get(k)) u[k] = p.get(k).slice(0, 60); });
+      if (document.referrer && !document.referrer.includes(location.hostname)) u.ref = new URL(document.referrer).hostname;
+      sessionStorage.setItem("mq_utm", JSON.stringify(u));
+      return u;
+    } catch (_) { return {}; }
+  })();
+  const variant = document.documentElement.dataset.variant || "control";
+  /* Umami: o script so entra na versao publicada, via deploy.py */
+  function track(name, data) {
+    try {
+      if (window.umami) window.umami.track(name, Object.assign({ page: location.pathname, variant, src: utm.utm_source || utm.ref || "direct" }, data || {}));
+    } catch (_) {}
+  }
+
+  const data =window.PORTFOLIO || { library: "", tabs: [], items: [] };
   const ICON = {
     play: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11a.5.5 0 0 0 .76.43l9-5.5a.5.5 0 0 0 0-.86l-9-5.5A.5.5 0 0 0 4 2.5Z"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -60,15 +82,36 @@
   /* ---- Cards de video ---- */
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+  /* ---- Posteres: miniaturas WebP (-240/-360) geradas ao lado do JPG; se faltar, volta para o JPG uma vez ---- */
+  const isJpg = (p) => /\.jpg$/.test(p || "");
+  const thumb = (jpg, w) => jpg.replace(/\.jpg$/, `-${w}.webp`);
+  const fallback = (jpg) => `onerror="this.onerror=null;this.removeAttribute('srcset');this.src='${esc(jpg)}'"`;
+  // tamanhos medidos no site.css: .wrap = min(1200px, 100vw - 2 x 5vw); parede 2 colunas no desktop (coluna 5fr), 3 no celular
+  const WALL_SIZES = "(max-width: 960px) calc((90vw - 32px) / 3), (max-width: 1333px) calc((90vw - 64px) * 5 / 24 - 8px), 229px";
+  // .vgrid: 2 colunas ate 640px (gap 8), 3 ate 960px, 4 acima (gap 16), no maximo 288px por card
+  const VGRID_SIZES = "(max-width: 640px) calc((90vw - 8px) / 2), (max-width: 960px) calc((90vw - 32px) / 3), (max-width: 1333px) calc((90vw - 48px) / 4), 288px";
+  const labelOf = (item) => item.label || item.kind || item.niche || "video";
+
+  function posterImg(item, label) {
+    const p = item.poster;
+    if (!p) return `<div class="vskeleton"></div>`;
+    const alt = esc(label);
+    if (!item.vertical) return `<img src="${esc(p)}" alt="${alt}" width="960" height="540" loading="lazy" decoding="async">`;   // horizontais: JPG original (960x540)
+    if (!isJpg(p)) return `<img src="${esc(p)}" alt="${alt}" width="360" height="640" loading="lazy" decoding="async">`;
+    return `<img src="${esc(thumb(p, 360))}" srcset="${esc(thumb(p, 360))} 360w, ${esc(p)} 540w" sizes="${VGRID_SIZES}"
+      alt="${alt}" width="360" height="640" loading="lazy" decoding="async" ${fallback(p)}>`;
+  }
+
   function card(item) {
     const b = document.createElement("button");
+    const label = labelOf(item);
     b.type = "button";
     b.className = `vcard reveal${item.vertical ? "" : " h"}`;
-    b.setAttribute("aria-label", "Play video");
-    // so o video: sem nome, rotulo ou duracao
+    b.setAttribute("aria-label", `Play: ${label}`);
+    // so o video na tela: o rotulo vai so no aria-label e no alt
     b.innerHTML = `
       <div class="vthumb">
-        ${item.poster ? `<img src="${esc(item.poster)}" alt="" loading="lazy" decoding="async">` : `<div class="vskeleton"></div>`}
+        ${posterImg(item, label)}
         <span class="vplay">${ICON.play}</span>
       </div>`;
     if (item.preview && !reduce) {
@@ -109,14 +152,18 @@
     modal.querySelector(".modal-close").addEventListener("click", closeModal);
     addEventListener("keydown", (e) => { if (e.key === "Escape" && modal.classList.contains("is-open")) closeModal(); });
   }
-  /* ---- Umami: eventos (o script so entra na versao publicada, via deploy.py) ---- */
-  function track(name, data) { try { if (window.umami) window.umami.track(name, data); } catch (_) {} }
+  /* ---- Umami: cliques nos botoes de call e WhatsApp, com a posicao do botao (cta) ---- */
   document.addEventListener("click", (e) => {
     const a = e.target.closest("a[href]");
     if (!a) return;
     const href = a.getAttribute("href");
-    if (href.includes("#book") || href.includes("calendly.com")) track("book-call-click", { page: location.pathname });
-    else if (href.includes("wa.link") || href.includes("wa.me")) track("whatsapp-click", { page: location.pathname });
+    const isBook = href.includes("#book") || href.includes("calendly.com");
+    const isWa = href.includes("wa.link") || href.includes("wa.me");
+    if (!isBook && !isWa) return;
+    const sec = a.closest("section[id]");
+    const cta = a.dataset.cta || (a.closest(".nav, .mobile-menu") ? "header" : a.closest("footer, .footer") ? "footer" : sec ? sec.id : "other");
+    if (isBook) track("book-call-click", { cta, label: a.textContent.trim().slice(0, 40) });
+    else track("whatsapp-click", { cta });
   });
   function openModal(item, from) {
     if (!modal) buildModal();
@@ -196,12 +243,17 @@
         if (!p.hidden) p.querySelectorAll(".reveal").forEach((el) => el.classList.add("is-in"));
       });
     };
-    workTabs.addEventListener("click", (e) => { const b = e.target.closest(".tab"); if (b) show(b.dataset.work); });
+    // escolha da pessoa (clique ou setas): mede so a troca, nunca a renderizacao inicial
+    const pick = (b) => {
+      if (b.getAttribute("aria-selected") !== "true") track("work-tab", { tab: b.dataset.work });
+      show(b.dataset.work);
+    };
+    workTabs.addEventListener("click", (e) => { const b = e.target.closest(".tab"); if (b) pick(b); });
     workTabs.addEventListener("keydown", (e) => {
       if (!["ArrowRight", "ArrowLeft"].includes(e.key)) return;
       const k = btns.findIndex((b) => b.getAttribute("aria-selected") === "true");
       const next = btns[(k + (e.key === "ArrowRight" ? 1 : btns.length - 1)) % btns.length];
-      next.focus(); show(next.dataset.work);
+      next.focus(); pick(next);
     });
   }
   // parede do hero: so anuncios que nao aparecem no bloco de trabalho
@@ -216,7 +268,9 @@
       wall.dataset.cols = vis.length;
       vis.forEach((col, c) => {
         const html = ads.filter((_, k) => k % vis.length === c)
-          .map((i) => `<div class="wall-item"><img src="${i.poster}" alt="" decoding="async"></div>`).join("");
+          .map((i) => `<div class="wall-item">${isJpg(i.poster)
+            ? `<img src="${esc(thumb(i.poster, 240))}" srcset="${esc(thumb(i.poster, 240))} 240w, ${esc(thumb(i.poster, 360))} 360w" sizes="${WALL_SIZES}" alt="" width="240" height="427" loading="lazy" decoding="async" ${fallback(i.poster)}>`
+            : `<img src="${esc(i.poster)}" alt="" width="240" height="427" loading="lazy" decoding="async">`}</div>`).join("");
         col.innerHTML = html + html;
       });
     };
@@ -237,6 +291,7 @@
     btn.addEventListener("click", () => {
       const q = document.querySelector("[data-quotes]");
       const open = q.classList.toggle("show-all");
+      if (open) track("quotes-more");
       btn.setAttribute("aria-expanded", String(open));
       btn.textContent = open ? "Show fewer messages" : "Show 5 more messages";
     });
@@ -266,6 +321,7 @@
       if (!b || b.dataset.tab === current) return;
       current = b.dataset.tab;
       history.replaceState(null, "", `#${current}`);
+      track("portfolio-tab", { tab: current });
       render();
     });
     tabsEl.addEventListener("keydown", (e) => {
@@ -281,9 +337,15 @@
   /* ---- Caso Jack: carrega o YouTube so no clique ---- */
   document.querySelectorAll("[data-youtube]").forEach((el) => {
     el.addEventListener("click", () => {
-      el.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${el.dataset.youtube}?autoplay=1&rel=0&modestbranding=1&start=${el.dataset.start || 0}"
+      track("video-open", { video: "jack-case", tab: "proof" });
+      el.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${el.dataset.youtube}?autoplay=1&rel=0&modestbranding=1&enablejsapi=1&start=${el.dataset.start || 0}"
         title="How Jack made $20k partnering with Mabruq" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
     }, { once: true });
+    // saiu da tela: pausa (nao segue tocando com som enquanto a pessoa rola)
+    new IntersectionObserver(([en]) => {
+      const f = el.querySelector("iframe");
+      if (f && !en.isIntersecting) f.contentWindow?.postMessage('{"event":"command","func":"pauseVideo","args":""}', "https://www.youtube-nocookie.com");
+    }).observe(el);
   });
 
   /* ---- Calendly embutido: carrega perto da seção; depois do agendamento vai para /booked ---- */
@@ -293,7 +355,11 @@
     const mount = () => {
       if (slot.dataset.mounted) return;
       slot.dataset.mounted = "1";
-      const init = () => window.Calendly && window.Calendly.initInlineWidget({ url: URL_CAL, parentElement: slot });
+      const init = () => window.Calendly && window.Calendly.initInlineWidget({
+        url: URL_CAL, parentElement: slot,
+        // so os campos que existem (evita "undefined" na URL do Calendly)
+        utm: Object.fromEntries(Object.entries({ utmSource: utm.utm_source, utmMedium: utm.utm_medium, utmCampaign: utm.utm_campaign, utmContent: utm.utm_content, utmTerm: utm.utm_term }).filter(([, v]) => v)),
+      });
       if (window.Calendly) return init();
       const s = document.createElement("script");
       s.src = "https://assets.calendly.com/assets/external/widget.js";
@@ -303,13 +369,50 @@
     };
     const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { mount(); near.disconnect(); } }, { rootMargin: "1200px 0px" });
     near.observe(slot);
+    // monta cedo: quem chega com #book (vindo do portfolio) e quem toca num botao de call (ganha o tempo da rolagem)
+    if (location.hash === "#book") mount();
+    document.addEventListener("pointerdown", (e) => {
+      if (e.target.closest('a[href$="#book"]')) mount();
+    }, { passive: true });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest('a[href="#book"]')) return;   // so links da propria pagina
+      e.preventDefault();
+      mount();
+      slot.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    });
+    // etapas dentro do Calendly, cada uma medida uma vez
+    const CAL = { "calendly.profile_page_viewed": "calendly-viewed", "calendly.event_type_viewed": "calendly-viewed", "calendly.date_and_time_selected": "calendly-time-selected" };
+    const calSent = new Set();
     addEventListener("message", (e) => {
-      if (e.origin === "https://calendly.com" && e.data && e.data.event === "calendly.event_scheduled") {
+      if (e.origin !== "https://calendly.com" || !e.data || typeof e.data.event !== "string") return;
+      const ev = e.data.event;
+      if (CAL[ev] && !calSent.has(CAL[ev])) { calSent.add(CAL[ev]); track(CAL[ev]); }
+      if (ev === "calendly.event_scheduled" && !calSent.has(ev)) {
+        calSent.add(ev);
         track("call-booked");
-        setTimeout(() => { location.href = slot.dataset.booked || "booked"; }, 400);   // da tempo do evento sair
+        // if (window.fbq) window.fbq("track", "Schedule");   // ativar depois que o Zak remover a regra de URL do evento Schedule no Events Manager
+        setTimeout(() => { location.href = slot.dataset.booked || "booked"; }, 600);   // da tempo do evento sair
       }
     });
   }
+
+  /* ---- Secao vista (uma vez por secao; serve de profundidade de rolagem) ---- */
+  const seen = new Set();
+  const secObs = new IntersectionObserver((es) => es.forEach((en) => {
+    const id = en.target.id;
+    if (en.isIntersecting && id && !seen.has(id)) { seen.add(id); track("section-view", { section: id }); secObs.unobserve(en.target); }
+  }), { threshold: 0.2 });
+  document.querySelectorAll("main section[id]").forEach((s) => secObs.observe(s));
+
+  /* ---- FAQ: qual pergunta foi aberta (sem o texto do icone) ---- */
+  document.querySelectorAll(".faq details").forEach((d) => d.addEventListener("toggle", () => {
+    if (!d.open) return;
+    const s = d.querySelector("summary");
+    if (!s) return;
+    const q = [...s.childNodes].filter((n) => !(n.nodeType === 1 && (n.getAttribute("aria-hidden") === "true" || n.classList.contains("plus"))))
+      .map((n) => n.textContent).join("").trim().slice(0, 60);
+    track("faq-open", { q });
+  }));
 
   observeReveals();
 
