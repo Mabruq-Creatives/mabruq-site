@@ -95,6 +95,14 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .btn-sm { min-height: 40px; padding: 8px 16px; font-size: 14px; line-height: 20px; }
 .btn svg { width: 18px; height: 18px; flex: none; transition: transform .3s var(--ease); }
 .btn:hover svg { transform: translateX(3px); }
+/* botao grande: so nos de agendar (hero e bloco do meio); dourado preenchido fica reservado a agendar */
+.btn-lg { min-height: 56px; padding: 12px 32px; font-size: 18px; line-height: 28px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 12px 32px rgba(217, 164, 65, .24); }
+.btn-lg svg { width: 20px; height: 20px; }
+/* link de texto discreto (acao secundaria ao lado de um botao de agendar) */
+.text-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--muted); transition: color .3s var(--ease); }
+.text-link:hover { color: var(--text); }
+.text-link svg { width: 16px; height: 16px; flex: none; transition: transform .3s var(--ease); }
+.text-link:hover svg { transform: translateY(2px); }
 
 /* ---------- Navegacao ---------- */
 .nav {
@@ -105,6 +113,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   transition: background-color .5s var(--ease), border-color .5s var(--ease), backdrop-filter .5s var(--ease);
 }
 .nav.is-scrolled { background: linear-gradient(180deg, rgba(36, 33, 26, .78), rgba(19, 18, 9, .70)); border-color: var(--glass-line); box-shadow: var(--glass-shadow); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); }
+.nav-logo { flex: none; }
 .nav-logo img { height: 28px; width: auto; }
 .nav-links { display: flex; gap: 32px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--muted); }
 .nav-links a { transition: color .3s var(--ease); }
@@ -127,10 +136,16 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .nav-open .mobile-menu a:nth-child(4) { transition-delay: 180ms; } .nav-open .mobile-menu a:nth-child(5) { transition-delay: 240ms; }
 .nav-open .mobile-menu a:nth-child(6) { transition-delay: 300ms; }
 @media (max-width: 860px) {
-  .nav { padding-left: 16px; }
+  .nav { padding-left: 16px; gap: 12px; }
   .nav-links, .nav-actions .btn-ghost { display: none; }
   .nav-toggle { display: block; }
 }
+/* botao de agendar do header: parado (sem brilho nem pulso), mesmo verbo do hero, alvo de 48 px.
+   Rotulo: "Book a 15 min call" com seta a partir de 420 px; sem seta de 370 a 419; "Book a call" abaixo de 370 (medido: logo nao encolhe) */
+.nav-cta { min-height: 48px; font-weight: 700; }
+@media (max-width: 860px) { .nav-cta { padding: 12px; gap: 4px; font-size: 14px; line-height: 20px; } .nav-cta svg { width: 16px; height: 16px; } }
+@media (max-width: 419px) { .nav-cta svg { display: none; } }
+@media (max-width: 369px) { .nav-cta-x { display: none; } }
 
 .skip { position: absolute; left: 16px; top: -64px; z-index: 100; background: var(--gold); color: #131209; padding: 8px 16px; border-radius: var(--r-sm); font-weight: 600; }
 .skip:focus { top: 16px; }
@@ -147,7 +162,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 8px; }
 .hero-proof { display: flex; align-items: center; gap: 16px; margin-top: 16px; padding-top: 24px; border-top: 1px solid var(--line); max-width: 560px; }
 .avatar { width: 40px; height: 40px; border-radius: var(--r-ctl); object-fit: cover; border: 1px solid var(--gold); flex: none; }
-.hero-micro { margin-top: -12px; font-size: 14px; line-height: 20px; max-width: 420px; color: var(--muted); }
+.hero-micro { font-size: 14px; line-height: 20px; max-width: 420px; color: var(--muted); text-wrap: pretty; }
+/* hero: um botao dominante, a linha que tira a duvida colada nele, "See the work" como link de texto */
+.hero-main { display: grid; justify-items: start; gap: 12px; }
+.hero-main .text-link { margin-top: -4px; }
+@media (max-width: 760px) { .hero-main { justify-items: stretch; } .hero-main .btn { width: 100%; } .hero-main .text-link { justify-self: start; } }
 .hero-proof p { margin: 0; font-size: 14px; line-height: 20px; color: var(--muted); }
 .hero-proof strong { color: var(--text); font-weight: 600; }
 
@@ -275,9 +294,34 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @media (max-width: 640px) { .vgrid, .hgrid { gap: 8px; } .vgrid { grid-template-columns: repeat(2, 1fr); } .hgrid { grid-template-columns: 1fr; } .vgrid + .hgrid, .hgrid + .vgrid { margin-top: 8px; } .vplay { left: 8px; bottom: 8px; width: 32px; height: 32px; } }
 
 .section-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px; margin-top: 48px; }
-.section-foot.faq-foot { flex-direction: column; text-align: center; gap: 16px; }
-.more-btn + .section-foot { margin-top: 32px; }
-@media (max-width: 480px) { .section-foot:not(.faq-foot) { flex-direction: column; align-items: stretch; max-width: 320px; margin-inline: auto; } }
+@media (max-width: 480px) { .section-foot { flex-direction: column; align-items: stretch; max-width: 320px; margin-inline: auto; } }
+
+/* ---------- Chamada do meio: bloco de decisao (prova, titulo, o que acontece na call, um botao) ---------- */
+.mid-card {
+  display: grid; justify-items: center; gap: 24px; max-width: 880px; margin: 0 auto; padding: 64px 48px; text-align: center;
+  background: var(--surface); border: 1px solid rgba(217, 164, 65, .38); border-radius: var(--r-lg);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 196, .08), 0 24px 64px rgba(217, 164, 65, .10);
+}
+.mid-quote { display: flex; align-items: center; gap: 16px; margin: 0 0 8px; padding-bottom: 24px; border-bottom: 1px solid var(--line); text-align: left; max-width: 560px; }
+.mid-quote blockquote { margin: 0; }
+.mid-quote blockquote p { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--text); text-wrap: pretty; }
+.mid-quote figcaption { margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--muted); }
+.mid-card .h-section { max-width: 640px; }
+.mid-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; width: 100%; text-align: left; }
+.mid-steps li { display: grid; grid-template-columns: 24px 1fr; gap: 12px; align-items: start; font-size: 16px; line-height: 24px; color: var(--muted); }
+.mid-steps .num { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; background: var(--gold-soft); color: var(--gold); font-size: 12px; line-height: 16px; font-weight: 700; }
+.mid-btn { margin-top: 8px; min-width: 320px; }
+.mid-note { font-size: 14px; line-height: 20px; margin-top: -12px; text-wrap: balance; }
+@media (max-width: 760px) {
+  .mid-card { justify-items: stretch; gap: 16px; padding: 32px 20px; text-align: left; border-radius: var(--r-md); }
+  .mid-quote { padding-bottom: 16px; margin-bottom: 8px; align-items: flex-start; }
+  .mid-quote blockquote p { font-size: 14px; line-height: 20px; }
+  .mid-steps { grid-template-columns: 1fr; gap: 8px; }
+  .mid-steps li { font-size: 14px; line-height: 20px; gap: 8px; grid-template-columns: 20px 1fr; }
+  .mid-steps .num { width: 20px; height: 20px; }
+  .mid-btn { width: 100%; min-width: 0; margin-top: 8px; }
+  .mid-note { margin-top: -4px; text-align: center; text-wrap: pretty; }
+}
 
 /* ---------- Modal ---------- */
 .modal { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px; opacity: 0; pointer-events: none; transition: opacity .5s var(--ease); }
