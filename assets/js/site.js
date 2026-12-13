@@ -348,50 +348,158 @@
     }).observe(el);
   });
 
-  /* ---- Calendly embutido: carrega perto da seção; depois do agendamento vai para /booked ---- */
+  /* ---- Calendly: inline na secao final (#book, monta perto da tela) e folha pre-carregada que abre na hora
+     em qualquer botao de call. So na versao publicada (links #book); depois do agendamento vai para /booked ---- */
   const slot = document.querySelector("[data-calendly]");
-  if (slot) {
+  const hasBookLinks = !!document.querySelector('a[href$="#book"]');   // home: #book, portfolio: ./#book
+  if (slot || hasBookLinks) {
     const URL_CAL = "https://calendly.com/mabruqcreatives/discovery-call-with-the-founder-zakwan-clone?hide_gdpr_banner=1&background_color=1c1a14&text_color=f5f0e6&primary_color=d9a441";
-    const mount = () => {
-      if (slot.dataset.mounted) return;
-      slot.dataset.mounted = "1";
-      const init = () => window.Calendly && window.Calendly.initInlineWidget({
-        url: URL_CAL, parentElement: slot,
-        // so os campos que existem (evita "undefined" na URL do Calendly)
-        utm: Object.fromEntries(Object.entries({ utmSource: utm.utm_source, utmMedium: utm.utm_medium, utmCampaign: utm.utm_campaign, utmContent: utm.utm_content, utmTerm: utm.utm_term }).filter(([, v]) => v)),
-      });
-      if (window.Calendly) return init();
+    const URL_EVENT = URL_CAL.split("?")[0];   // sem os parametros de embed (link de reserva da folha)
+    // so os campos que existem (evita "undefined" na URL do Calendly)
+    const calUtm = Object.fromEntries(Object.entries({ utmSource: utm.utm_source, utmMedium: utm.utm_medium, utmCampaign: utm.utm_campaign, utmContent: utm.utm_content, utmTerm: utm.utm_term }).filter(([, v]) => v));
+    let widgetQ = null;                      // widget.js do Calendly: um unico carregamento para o inline e a folha
+    let sheet = null, sheetBody = null, sheetOpen = false, sheetAlive = false, opener = null, lockedY = 0, slowTimer = 0, guardTimer = 0, inerted = [];
+    let inlineVisible = false;
+    const loaded = { sheet: false, inline: false };   // calendario carregado, por iframe
+    const calSent = new Set();
+
+    const withWidget = (fn) => {
+      if (window.Calendly) return fn();
+      if (widgetQ) return void widgetQ.push(fn);
+      widgetQ = [fn];
       const s = document.createElement("script");
       s.src = "https://assets.calendly.com/assets/external/widget.js";
       s.async = true;
-      s.onload = init;
+      s.onload = () => { const q = widgetQ; widgetQ = []; q.forEach((f) => f()); };
       document.head.appendChild(s);
     };
-    const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { mount(); near.disconnect(); } }, { rootMargin: "1200px 0px" });
-    near.observe(slot);
-    // monta cedo: quem chega com #book (vindo do portfolio) e quem toca num botao de call (ganha o tempo da rolagem)
-    if (location.hash === "#book") mount();
-    document.addEventListener("pointerdown", (e) => {
-      if (e.target.closest('a[href$="#book"]')) mount();
-    }, { passive: true });
-    document.addEventListener("click", (e) => {
-      if (!e.target.closest('a[href="#book"]')) return;   // so links da propria pagina
-      e.preventDefault();
-      mount();
-      slot.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    });
-    // etapas dentro do Calendly, cada uma medida uma vez
-    const CAL = { "calendly.profile_page_viewed": "calendly-viewed", "calendly.event_type_viewed": "calendly-viewed", "calendly.date_and_time_selected": "calendly-time-selected" };
-    const calSent = new Set();
+    const mountIn = (parent) => {
+      if (parent.dataset.mounted) return;
+      parent.dataset.mounted = "1";
+      withWidget(() => {
+        if (!window.Calendly) return;
+        window.Calendly.initInlineWidget({ url: URL_CAL, parentElement: parent, utm: calUtm });
+        parent.querySelector("iframe")?.setAttribute("loading", "eager");   // a folha fica escondida ate o toque: nada de carregamento preguicoso
+      });
+    };
+    const frameWin = (el) => el?.querySelector("iframe")?.contentWindow;
+    // "viu o calendario": folha aberta com o Calendly dela carregado, ou inline carregado e na tela (uma vez por pagina)
+    function viewed() {
+      if (calSent.has("calendly-viewed")) return;
+      if ((sheetOpen && loaded.sheet) || (loaded.inline && inlineVisible)) { calSent.add("calendly-viewed"); track("calendly-viewed"); }
+    }
+
+    if (slot) {
+      const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { mountIn(slot); near.disconnect(); } }, { rootMargin: "1200px 0px" });
+      near.observe(slot);
+      if (location.hash === "#book") mountIn(slot);   // link antigo ou vindo do portfolio sem JS: fica na secao final, como antes
+      // "na tela" = pelo menos ~120 px do calendario visiveis (o slot tem 1000 px: em tela baixa 25% nunca aparecia)
+      new IntersectionObserver(([en]) => { inlineVisible = en.isIntersecting; viewed(); }, { threshold: 0, rootMargin: "-120px 0px -120px 0px" }).observe(slot);
+    }
+
+    /* Folha: criada uma vez no fim do body, escondida sem display:none para o iframe carregar com tamanho real */
+    function buildSheet() {
+      if (sheet) return;
+      sheet = document.createElement("div");
+      sheet.className = "book-sheet";
+      sheet.setAttribute("role", "dialog");
+      sheet.setAttribute("aria-modal", "true");
+      sheet.setAttribute("aria-label", "Book a 15 min call");
+      sheet.setAttribute("aria-hidden", "true");
+      sheet.setAttribute("inert", "");
+      sheet.innerHTML = `<div class="book-sheet-backdrop"></div>
+        <div class="book-sheet-box"><div class="book-sheet-head"><p class="title">Book a 15 min call</p>
+        <button class="modal-close" type="button" aria-label="Close">${ICON.close}</button></div>
+        <div class="book-sheet-body"><p class="cal-loading">Loading available times…</p></div>
+        <p class="book-sheet-slow" hidden>Taking too long? <a href="${URL_EVENT}" target="_blank" rel="noopener" data-cta="sheet-fallback">Open the calendar in a new tab</a></p></div>`;
+      document.body.appendChild(sheet);
+      sheetBody = sheet.querySelector(".book-sheet-body");
+      sheet.querySelector(".book-sheet-backdrop").addEventListener("click", () => closeSheet());
+      sheet.querySelector(".modal-close").addEventListener("click", () => closeSheet());
+    }
+    const mountSheet = () => { if (!hasBookLinks) return; buildSheet(); mountIn(sheetBody); };
+
+    function openSheet(from) {
+      mountSheet();
+      if (sheetOpen) return;
+      sheetOpen = true;
+      opener = from;
+      lockedY = scrollY;
+      sheet.removeAttribute("inert");
+      sheet.setAttribute("aria-hidden", "false");
+      sheet.classList.add("is-open");
+      // toque duplo: a segunda batida nao pode cair no calendario recem-aberto (o X continua clicavel)
+      sheetBody.classList.add("is-guard");
+      clearTimeout(guardTimer);
+      guardTimer = setTimeout(() => sheetBody.classList.remove("is-guard"), 400);
+      const closeBtn = sheet.querySelector(".modal-close");
+      closeBtn.focus({ preventScroll: true });
+      requestAnimationFrame(() => { if (sheetOpen && document.activeElement !== closeBtn) closeBtn.focus({ preventScroll: true }); });
+      // o resto da pagina sai do foco e do leitor de tela enquanto a folha esta aberta
+      inerted = [...document.body.children].filter((el) => el !== sheet && !el.hasAttribute("inert"));
+      inerted.forEach((el) => el.setAttribute("inert", ""));
+      document.body.style.overflow = "hidden";
+      history.pushState({ mqSheet: 1 }, "");   // o botao voltar do navegador fecha a folha
+      clearTimeout(slowTimer);
+      slowTimer = setTimeout(() => { if (sheetOpen && !sheetAlive) sheet.querySelector(".book-sheet-slow").hidden = false; }, 6000);
+      viewed();
+    }
+    function closeSheet(fromPop) {
+      if (!sheetOpen) return;
+      sheetOpen = false;
+      clearTimeout(slowTimer);
+      sheet.classList.remove("is-open");
+      sheet.setAttribute("inert", "");
+      sheet.setAttribute("aria-hidden", "true");
+      inerted.forEach((el) => el.removeAttribute("inert"));
+      inerted = [];
+      document.body.style.overflow = "";
+      if (!fromPop && history.state && history.state.mqSheet) history.back();   // desfaz o estado da folha; o popstate seguinte nao acha folha aberta
+      if (Math.abs(scrollY - lockedY) > 1) scrollTo({ top: lockedY, behavior: "instant" });
+      opener?.focus({ preventScroll: true });
+    }
+
+    if (hasBookLinks) {
+      // no lugar da rolagem ate o fim: o toque abre a folha (o book-call-click continua no listener global acima)
+      document.addEventListener("click", (e) => {
+        const a = e.target.closest('a[href$="#book"]');
+        if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        openSheet(a);
+      });
+      addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetOpen) closeSheet(); });
+      addEventListener("popstate", () => { if (sheetOpen) closeSheet(true); });
+      // foco preso de forma simples, para navegadores sem inert
+      document.addEventListener("focusin", (e) => { if (sheetOpen && !sheet.contains(e.target)) sheet.querySelector(".modal-close").focus({ preventScroll: true }); });
+      // pre-carregamento, o que vier primeiro: primeira interacao (inclui o toque num botao de call) ou load + 1,5 s
+      ["pointerdown", "touchstart", "scroll", "keydown"].forEach((t) => addEventListener(t, mountSheet, { once: true, passive: true }));
+      // economia de dados (saveData ou 2g): sem o cronometrado, so na primeira interacao; sem navigator.connection (iOS), como sempre
+      const conn = navigator.connection;
+      const lowData = !!conn && (conn.saveData === true || /2g/.test(conn.effectiveType || ""));
+      const idle = () => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(mountSheet, { timeout: 1500 }) : mountSheet()), 1500);
+      if (!lowData) { if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true }); }
+      // voltar de /booked (bfcache): pagina restaurada com a folha fechada e destravada, sem mexer no historico
+      addEventListener("pageshow", (e) => {
+        if (!e.persisted) return;
+        closeSheet(true);
+        if (history.state && history.state.mqSheet) history.replaceState(null, "");
+        calSent.delete("calendly.event_scheduled");   // um novo agendamento volta a levar para /booked
+      });
+    }
+
+    // etapas dentro do Calendly (folha e inline), cada uma medida uma vez
     addEventListener("message", (e) => {
       if (e.origin !== "https://calendly.com" || !e.data || typeof e.data.event !== "string") return;
       const ev = e.data.event;
-      if (CAL[ev] && !calSent.has(CAL[ev])) { calSent.add(CAL[ev]); track(CAL[ev]); }
+      const from = sheetBody && e.source === frameWin(sheetBody) ? "sheet" : slot && e.source === frameWin(slot) ? "inline" : "";
+      if (from === "sheet" && !sheetAlive) { sheetAlive = true; sheet.querySelector(".book-sheet-slow").hidden = true; }
+      if ((ev === "calendly.profile_page_viewed" || ev === "calendly.event_type_viewed") && from) { loaded[from] = true; viewed(); }
+      if (ev === "calendly.date_and_time_selected" && !calSent.has(ev)) { calSent.add(ev); track("calendly-time-selected"); }
       if (ev === "calendly.event_scheduled" && !calSent.has(ev)) {
         calSent.add(ev);
         track("call-booked");
         // if (window.fbq) window.fbq("track", "Schedule");   // ativar depois que o Zak remover a regra de URL do evento Schedule no Events Manager
-        setTimeout(() => { location.href = slot.dataset.booked || "booked"; }, 600);   // da tempo do evento sair
+        setTimeout(() => { closeSheet(true); location.href = (slot && slot.dataset.booked) || "booked"; }, 600);   // da tempo do evento sair; fecha a folha so no visual
       }
     });
   }
@@ -401,7 +509,7 @@
   const secObs = new IntersectionObserver((es) => es.forEach((en) => {
     const id = en.target.id;
     if (en.isIntersecting && id && !seen.has(id)) { seen.add(id); track("section-view", { section: id }); secObs.unobserve(en.target); }
-  }), { threshold: 0.2 });
+  }), { threshold: 0, rootMargin: "0px 0px -40% 0px" });   // topo da secao passou de 60% da tela (nao depende da altura da secao)
   document.querySelectorAll("main section[id]").forEach((s) => secObs.observe(s));
 
   /* ---- FAQ: qual pergunta foi aberta (sem o texto do icone) ---- */
