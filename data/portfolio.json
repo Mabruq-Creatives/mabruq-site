@@ -48,22 +48,6 @@
    "weak": false
   },
   {
-   "id": "contractor-ads-v1-quantum-video005-mp4",
-   "tab": "ads",
-   "kind": "Service business ad",
-   "niche": null,
-   "label": "Service business ad",
-   "vertical": true,
-   "duration": 47.0,
-   "poster": "assets/posters/contractor-ads-v1-quantum-video005-mp4.jpg",
-   "preview": "assets/previews/contractor-ads-v1-quantum-video005-mp4.mp4",
-   "guid": "8f288a5f-1712-40e0-a8cd-bb938a069b6d",
-   "source": "CONTRACTOR ADS/[V1] QUANTUM-VIDEO005.mp4",
-   "rank": 0,
-   "q": 113.1,
-   "weak": false
-  },
-  {
    "id": "contractor-ads-video-005-mp4",
    "tab": "ads",
    "kind": "Service business ad",
@@ -448,22 +432,6 @@
    "weak": false
   },
   {
-   "id": "contractors-social-media-v1-quantum-video004-mp4",
-   "tab": "social",
-   "kind": "Organic reel",
-   "niche": null,
-   "label": "Organic reel",
-   "vertical": true,
-   "duration": 57.5,
-   "poster": "assets/posters/contractors-social-media-v1-quantum-video004-mp4.jpg",
-   "preview": "assets/previews/contractors-social-media-v1-quantum-video004-mp4.mp4",
-   "guid": "028f99ab-4dff-4b0c-8656-458152179123",
-   "source": "CONTRACTORS SOCIAL MEDIA/[V1] QUANTUM-VIDEO004.mp4",
-   "rank": 1,
-   "q": 107.3,
-   "weak": false
-  },
-  {
    "id": "contractors-social-media-v3-may-reel-004-mp4",
    "tab": "social",
    "kind": "Organic reel",
@@ -573,22 +541,6 @@
    "source": "CONTRACTORS SOCIAL MEDIA/REEL #001_ Leap of faith story.mp4",
    "rank": 1,
    "q": 92.6,
-   "weak": false
-  },
-  {
-   "id": "contractors-social-media-v1-quantum-video003-mp4",
-   "tab": "social",
-   "kind": "Organic reel",
-   "niche": null,
-   "label": "Organic reel",
-   "vertical": true,
-   "duration": 33.6,
-   "poster": "assets/posters/contractors-social-media-v1-quantum-video003-mp4.jpg",
-   "preview": "assets/previews/contractors-social-media-v1-quantum-video003-mp4.mp4",
-   "guid": "d1f84857-e686-4333-abe0-2b436d32df68",
-   "source": "CONTRACTORS SOCIAL MEDIA/[V1] QUANTUM-VIDEO003.mp4",
-   "rank": 1,
-   "q": 91.7,
    "weak": false
   },
   {
